@@ -408,7 +408,7 @@
   <main>
     <header>
       <h1>MP3Z Converter for Kobo</h1>
-      <p class="subtitle">Turn audio files into a single .mp3z file ready for Kobo, everything runs locally.</p>
+      <p class="subtitle">Turn audio files into a single .mp3z file ready for Kobo.</p>
     </header>
 
     <div class="tabs" id="tabs" role="tablist">
@@ -624,11 +624,13 @@
         const escaped = folder.replace(/"/g, '`"');
         runTitle.textContent = 'PowerShell (output saved outside the folder)';
         const step = q === 'keep'
-          ? `if ($_.Extension -ieq '.mp3') { Copy-Item -LiteralPath $_.FullName $out } else { ffmpeg -y -hide_banner -loglevel error -i $_.FullName -vn -ar 44100 -b:a 128k -map_metadata -1 $out }`
-          : `ffmpeg -y -hide_banner -loglevel error -i $_.FullName -vn -ar 44100 -b:a ${q === '64' ? '64k' : '128k'} -map_metadata -1 $out`;
+          ? `if ($_.Extension -ieq '.mp3') { Copy-Item -LiteralPath $_.FullName -Destination "$out" -Force } else { ffmpeg -y -hide_banner -loglevel error -i "$($_.FullName)" -vn -ar 44100 -b:a 128k -map_metadata -1 "$out" }`
+          : `ffmpeg -y -hide_banner -loglevel error -i "$($_.FullName)" -vn -ar 44100 -b:a ${q === '64' ? '64k' : '128k'} -map_metadata -1 "$out"`;
 
         runBox.textContent =
 `$src = "${escaped}"
+if (-not (Test-Path -LiteralPath $src)) { throw "Source folder not found: $src" }
+if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { throw "ffmpeg not found in PATH." }
 $parent = Split-Path -Path $src -Parent
 if (-not $parent) { $parent = (Get-Location).Path }
 $dest = Join-Path $parent "${outFile}"
@@ -673,7 +675,7 @@ ${step}
   i=$((i+1))
 done
 rm -f "$dest"
-(cd "$tmp" && zip -0 -q "$dest" *.mp3)
+if compgen -G "$tmp/*.mp3" > /dev/null; then (cd "$tmp" && zip -0 -q "$dest" *.mp3); else echo "No MP3 files created." >&2; rm -rf "$tmp"; exit 1; fi
 rm -rf "$tmp"
 echo "Saved to $dest"`;
         setupBox.textContent = platform === 'mac'
