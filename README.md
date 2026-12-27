@@ -7,16 +7,16 @@ A simple, minimalist tool to convert and package audio files into Kobo-compatibl
 ## Features
 
 - **Two modes in one page:**
-  - **Browser mode** — No install required. Drop your files, reorder them, choose a quality, and download the `.mp3z` directly. Runs locally in a Web Worker (nothing is uploaded).
-  - **Command line mode (FFmpeg)** — Faster for large folders. Generates a ready-to-paste command for Windows (PowerShell), macOS, or Linux.
+  - **Browser mode** - No install required. Drop your files, reorder them, choose a quality, and download the `.mp3z` directly. Runs locally in a Web Worker (nothing is uploaded).
+  - **Command line mode (FFmpeg)** - Faster for large folders. Generates a ready-to-paste command for Windows (PowerShell), macOS, or Linux.
 - **Kobo-ready format:**
   - Uncompressed ZIP (`STORE` method)
   - ASCII-only, numbered filenames at the root of the archive
   - Automatic `> 200 MB` warning (practical stability limit on Kobo e-readers)
 - **Quality options:**
-  - `128 kbps (recommended)` — Best balance between audio quality and size (~3.5 h under 200 MB)
-  - `64 kbps (smaller file)` — Fits more audio under 200 MB (~7 h)
-  - `Keep MP3 as-is` — Copies existing `.mp3` files without re-encoding
+  - `128 kbps (recommended)` - Best balance between audio quality and size (~3.5 h under 200 MB)
+  - `64 kbps (smaller file)` - Fits more audio under 200 MB (~7 h)
+  - `Keep MP3 as-is` - Copies existing `.mp3` files without re-encoding
 - **Minimalist e-reader aesthetic:** System serif and monospace fonts, light/dark mode support, zero build step.
 
 ## Usage
