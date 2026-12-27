@@ -16,9 +16,7 @@
     }
 
     @media (prefers-color-scheme: dark) {
-      html { color-scheme: light dark; }
-
-    :root {
+      :root {
         --bg: #141414;
         --fg: #E6E6E2;
         --muted: #999992;
@@ -166,10 +164,18 @@
       display: flex;
       justify-content: space-between;
       align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
       margin-bottom: 10px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 0.84rem;
       font-variant-numeric: tabular-nums;
+    }
+
+    .meta-actions {
+      display: flex;
+      gap: 12px;
+      align-items: baseline;
     }
 
     .btn-link {
@@ -180,6 +186,11 @@
       cursor: pointer;
       font-family: inherit;
       font-size: inherit;
+    }
+
+    .btn-link:disabled {
+      opacity: 0.4;
+      cursor: default;
     }
 
     .btn-copy {
@@ -197,9 +208,8 @@
       color: var(--bg);
     }
 
-    .warning {
-      background: var(--warn-bg);
-      color: var(--warn-fg);
+    .warning,
+    .notice {
       padding: 10px 12px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 0.82rem;
@@ -207,7 +217,18 @@
       display: none;
     }
 
-    .warning.visible {
+    .warning {
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+    }
+
+    .notice {
+      border: 2px dotted var(--muted);
+      color: var(--fg);
+    }
+
+    .warning.visible,
+    .notice.visible {
       display: block;
     }
 
@@ -226,6 +247,10 @@
       font-size: 0.84rem;
       font-variant-numeric: tabular-nums;
       cursor: grab;
+    }
+
+    li.locked {
+      cursor: default;
     }
 
     li + li {
@@ -274,6 +299,7 @@
     }
 
     .progress {
+      margin-top: 14px;
       margin-bottom: 14px;
       display: none;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -307,6 +333,7 @@
     .actions {
       display: flex;
       gap: 10px;
+      margin-bottom: 14px;
     }
 
     .btn-main {
@@ -384,9 +411,9 @@
       <p class="subtitle">Turn audio files into a single .mp3z file ready for Kobo.</p>
     </header>
 
-    <div class="tabs" id="tabs">
-      <button type="button" class="tab active" id="tabBrowser">Browser</button>
-      <button type="button" class="tab hidden" id="tabCli">Command line (faster)</button>
+    <div class="tabs" id="tabs" role="tablist">
+      <button type="button" class="tab active" id="tabBrowser" role="tab" aria-selected="true">Browser</button>
+      <button type="button" class="tab hidden" id="tabCli" role="tab" aria-selected="false">Command line (faster)</button>
     </div>
 
     <div class="row">
@@ -399,14 +426,14 @@
         <select id="quality">
           <option value="128" selected>128 kbps (recommended)</option>
           <option value="64">64 kbps (smaller file)</option>
-          <option value="keep">Keep MP3 as-is</option>
+          <option value="keep">Keep MP3 as-is (other formats → 128 kbps)</option>
         </select>
       </div>
     </div>
 
-    <section id="browserView">
+    <section id="browserView" role="tabpanel">
       <input type="file" id="fileInput" accept="audio/*" multiple hidden>
-      <button type="button" class="dropzone" id="dropzone">
+      <button type="button" class="dropzone" id="dropzone" aria-label="Drop audio files here, or click to choose">
         Drop audio files here, or click to choose
       </button>
 
@@ -415,29 +442,32 @@
         <button type="button" class="btn-stop" id="stopBtn">Stop</button>
       </div>
 
-      <div class="progress" id="progressBox">
+      <div class="progress" id="progressBox" aria-live="polite">
         <div class="progress-top">
-          <span id="progressLabel">Working — 0%</span>
+          <span id="progressLabel">Working - 0%</span>
           <span id="etaLabel"></span>
         </div>
         <div class="bar"><div class="fill" id="progressFill"></div></div>
       </div>
 
+      <div class="notice" id="noticeBox" aria-live="polite"></div>
+
       <div class="meta-bar" id="metaBar" style="display:none;">
         <span id="summaryText">0 files · ~0.0 MB</span>
-        <button type="button" class="btn-link" id="clearBtn">Clear</button>
+        <div class="meta-actions">
+          <button type="button" class="btn-link" id="sortBtn">Sort by name</button>
+          <button type="button" class="btn-link" id="clearBtn">Clear</button>
+        </div>
       </div>
 
-      <div class="warning" id="warnBox">
+      <div class="warning" id="warnBox" role="alert">
         Over 200 MB: large .mp3z files may load slowly or freeze on Kobo. Try 64 kbps or split into smaller batches.
       </div>
 
       <ul id="fileList"></ul>
-
-
     </section>
 
-    <section id="cliView" class="hidden">
+    <section id="cliView" class="hidden" role="tabpanel">
       <p class="guide">
         <strong>How to use the terminal:</strong> open <strong>PowerShell</strong> (Windows) or <strong>Terminal</strong> (Mac/Linux), paste the command below, and press <strong>Enter</strong>. Your <strong>.mp3z</strong> file is saved <strong>outside</strong> the folder you enter (one level up).
       </p>
@@ -465,6 +495,7 @@
 
   <script>
     const LIMIT_MB_BYTES = 200 * 1024 * 1024;
+    const naturalCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
     function detectPlatform() {
       const ua = (navigator.userAgent || '').toLowerCase();
@@ -498,7 +529,9 @@
     function switchView(toCli) {
       const cliActive = toCli && Boolean(platform);
       tabBrowser.classList.toggle('active', !cliActive);
+      tabBrowser.setAttribute('aria-selected', String(!cliActive));
       tabCli.classList.toggle('active', cliActive);
+      tabCli.setAttribute('aria-selected', String(cliActive));
       browserView.classList.toggle('hidden', cliActive);
       cliView.classList.toggle('hidden', !cliActive);
       if (cliActive) updateCliCommand();
@@ -513,8 +546,10 @@
     const dropzone = document.getElementById('dropzone');
     const metaBar = document.getElementById('metaBar');
     const summaryText = document.getElementById('summaryText');
+    const sortBtn = document.getElementById('sortBtn');
     const clearBtn = document.getElementById('clearBtn');
     const warnBox = document.getElementById('warnBox');
+    const noticeBox = document.getElementById('noticeBox');
     const fileList = document.getElementById('fileList');
     const progressBox = document.getElementById('progressBox');
     const progressLabel = document.getElementById('progressLabel');
@@ -530,12 +565,22 @@
     let smoothEta = null;
     let dragIdx = null;
     let currentWorker = null;
+    let noticeTimer = null;
 
     window.addEventListener('beforeunload', (e) => {
       if (!running) return;
       e.preventDefault();
       e.returnValue = '';
     });
+
+    function showNotice(msg) {
+      if (noticeTimer) clearTimeout(noticeTimer);
+      noticeBox.textContent = msg;
+      noticeBox.classList.add('visible');
+      noticeTimer = setTimeout(() => {
+        noticeBox.classList.remove('visible');
+      }, 4000);
+    }
 
     function cleanSlug(text, fallback) {
       const s = (text || '')
@@ -545,6 +590,10 @@
         .replace(/^_+|_+$/g, '')
         .slice(0, 60);
       return s || fallback;
+    }
+
+    function getTrackOutputName(file, idx) {
+      return `${String(idx + 1).padStart(2, '0')}_${cleanSlug(file.name.replace(/\.[^/.]+$/, ''), 'track')}.mp3`;
     }
 
     function getArchiveBase() {
@@ -575,7 +624,7 @@
         const escaped = folder.replace(/"/g, '`"');
         runTitle.textContent = 'PowerShell (output saved outside the folder)';
         const step = q === 'keep'
-          ? `if ($_.Extension -ieq '.mp3') { Copy-Item $_.FullName $out } else { ffmpeg -y -hide_banner -loglevel error -i $_.FullName -vn -ar 44100 -b:a 128k -map_metadata -1 $out }`
+          ? `if ($_.Extension -ieq '.mp3') { Copy-Item -LiteralPath $_.FullName $out } else { ffmpeg -y -hide_banner -loglevel error -i $_.FullName -vn -ar 44100 -b:a 128k -map_metadata -1 $out }`
           : `ffmpeg -y -hide_banner -loglevel error -i $_.FullName -vn -ar 44100 -b:a ${q === '64' ? '64k' : '128k'} -map_metadata -1 $out`;
 
         runBox.textContent =
@@ -586,7 +635,9 @@ $dest = Join-Path $parent "${outFile}"
 $tmp = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("mp3z_" + [guid]::NewGuid().ToString("N")))
 $i = 1
 Get-ChildItem -LiteralPath $src -File | Where-Object { $_.Extension -match '^\\.(mp3|wav|flac|ogg|m4a|aac|opus|wma)$' } | Sort-Object Name | ForEach-Object {
-  $base = ([Text.Encoding]::ASCII.GetString([Text.Encoding]::GetEncoding("Cyrillic").GetBytes($_.BaseName)) -replace '[^A-Za-z0-9_-]+','_').Trim('_')
+  $norm = $_.BaseName.Normalize([Text.NormalizationForm]::FormD)
+  $ascii = -join ($norm.ToCharArray() | Where-Object { [Globalization.CharUnicodeInfo]::GetUnicodeCategory($_) -ne [Globalization.UnicodeCategory]::NonSpacingMark })
+  $base = ($ascii -replace '[^A-Za-z0-9_-]+','_').Trim('_')
   if (-not $base) { $base = "track" }
   $out = Join-Path $tmp ("{0:D2}_{1}.mp3" -f $i, $base.Substring(0, [Math]::Min(60, $base.Length)))
   ${step}
@@ -625,16 +676,28 @@ rm -f "$dest"
 (cd "$tmp" && zip -0 -q "$dest" *.mp3)
 rm -rf "$tmp"
 echo "Saved to $dest"`;
-        setupBox.textContent = platform === 'mac' ? 'brew install ffmpeg' : '# Install ffmpeg and zip using your Linux distribution package manager (e.g. apt, dnf, pacman), then verify:%ncommand -v ffmpeg zip';
+        setupBox.textContent = platform === 'mac'
+          ? 'brew install ffmpeg'
+          : '# Install ffmpeg and zip using your Linux distribution package manager (e.g. apt, dnf, pacman), then verify:\ncommand -v ffmpeg zip';
       }
     }
 
     function copyText(btn, text) {
-      navigator.clipboard.writeText(text).then(() => {
-        const prev = btn.textContent;
-        btn.textContent = 'Copied';
-        setTimeout(() => { btn.textContent = prev; }, 1200);
-      });
+      const prev = btn.textContent;
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        btn.textContent = 'Copy manually';
+        setTimeout(() => { btn.textContent = prev; }, 1600);
+        return;
+      }
+      navigator.clipboard.writeText(text)
+        .then(() => {
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = prev; }, 1200);
+        })
+        .catch(() => {
+          btn.textContent = 'Copy failed';
+          setTimeout(() => { btn.textContent = prev; }, 1600);
+        });
     }
 
     copyRunBtn.onclick = () => copyText(copyRunBtn, runBox.textContent);
@@ -679,15 +742,32 @@ echo "Saved to $dest"`;
       });
     }
 
+    function fileKey(file) {
+      return `${file.name}::${file.size}::${file.lastModified}`;
+    }
+
     function addFiles(list) {
       if (running) return;
+      const existing = new Set(items.map((it) => fileKey(it.file)));
+      let skipped = 0;
+
       for (const file of Array.from(list)) {
+        const key = fileKey(file);
+        if (existing.has(key)) {
+          skipped++;
+          continue;
+        }
+        existing.add(key);
         const entry = { file, duration: null };
         items.push(entry);
         probeDuration(file).then((d) => {
           entry.duration = d;
           if (!running) renderList();
         });
+      }
+
+      if (skipped > 0) {
+        showNotice(`Skipped ${skipped} duplicate ${skipped === 1 ? 'file' : 'files'}.`);
       }
       renderList();
     }
@@ -703,16 +783,19 @@ echo "Saved to $dest"`;
 
       metaBar.style.display = 'flex';
       convertBtn.disabled = running;
+      sortBtn.disabled = running || items.length < 2;
       clearBtn.disabled = running;
 
       let total = 0;
       items.forEach((item, idx) => {
         const est = estimateBytes(item);
         total += est;
-        const outName = `${String(idx + 1).padStart(2, '0')}_${cleanSlug(item.file.name.replace(/\.[^/.]+$/, ''), 'track')}.mp3`;
+        const outName = getTrackOutputName(item.file, idx);
 
         const li = document.createElement('li');
         li.draggable = !running;
+        if (running) li.classList.add('locked');
+
         li.ondragstart = () => { if (!running) dragIdx = idx; };
         li.ondragover = (e) => {
           if (running || dragIdx === null || dragIdx === idx) return;
@@ -747,8 +830,10 @@ echo "Saved to $dest"`;
         btns.className = 'track-btns';
 
         const upBtn = document.createElement('button');
+        upBtn.type = 'button';
         upBtn.className = 'icon-btn';
         upBtn.textContent = '↑';
+        upBtn.setAttribute('aria-label', `Move ${item.file.name} up`);
         upBtn.disabled = running || idx === 0;
         upBtn.onclick = () => {
           [items[idx - 1], items[idx]] = [items[idx], items[idx - 1]];
@@ -756,8 +841,10 @@ echo "Saved to $dest"`;
         };
 
         const dnBtn = document.createElement('button');
+        dnBtn.type = 'button';
         dnBtn.className = 'icon-btn';
         dnBtn.textContent = '↓';
+        dnBtn.setAttribute('aria-label', `Move ${item.file.name} down`);
         dnBtn.disabled = running || idx === items.length - 1;
         dnBtn.onclick = () => {
           [items[idx + 1], items[idx]] = [items[idx], items[idx + 1]];
@@ -765,8 +852,10 @@ echo "Saved to $dest"`;
         };
 
         const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
         rmBtn.className = 'icon-btn';
         rmBtn.textContent = '×';
+        rmBtn.setAttribute('aria-label', `Remove ${item.file.name}`);
         rmBtn.disabled = running;
         rmBtn.onclick = () => {
           items.splice(idx, 1);
@@ -805,6 +894,12 @@ echo "Saved to $dest"`;
       renderList();
     });
 
+    sortBtn.onclick = () => {
+      if (running || items.length < 2) return;
+      items.sort((a, b) => naturalCollator.compare(a.file.name, b.file.name));
+      renderList();
+    };
+
     clearBtn.onclick = () => {
       if (running) return;
       items = [];
@@ -826,7 +921,7 @@ echo "Saved to $dest"`;
     function updateProgress(label, pct, done = false) {
       progressBox.classList.add('visible');
       const p = Math.max(0, Math.min(100, pct));
-      progressLabel.textContent = `${label} — ${Math.round(p)}%`;
+      progressLabel.textContent = `${label} - ${Math.round(p)}%`;
       progressFill.style.width = `${p}%`;
       if (done) {
         etaLabel.textContent = '';
@@ -846,7 +941,14 @@ echo "Saved to $dest"`;
       let ready = false;
       function loadEncoder() {
         if (ready && self.lamejs) return;
-        importScripts('https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js');
+        try {
+          importScripts('https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js');
+        } catch (e) {
+          throw new Error('Could not load MP3 encoder (network or blocker issue). Use the Command line tab or "Keep MP3 as-is".');
+        }
+        if (!self.lamejs) {
+          throw new Error('MP3 encoder failed to initialize. Use the Command line tab or "Keep MP3 as-is".');
+        }
         ready = true;
       }
       function toPcm16(f32) {
@@ -892,12 +994,21 @@ echo "Saved to $dest"`;
     function encodeTrack(file, kbps, onProg) {
       return new Promise(async (resolve, reject) => {
         if (stopped) return reject(new Error('Stopped'));
-        const raw = await file.arrayBuffer();
-        if (stopped) return reject(new Error('Stopped'));
+        let ctx = null;
+        let decoded;
+        try {
+          const raw = await file.arrayBuffer();
+          if (stopped) return reject(new Error('Stopped'));
 
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const decoded = await ctx.decodeAudioData(raw);
-        await ctx.close();
+          ctx = new (window.AudioContext || window.webkitAudioContext)();
+          decoded = await ctx.decodeAudioData(raw);
+        } catch (err) {
+          return reject(new Error(`Could not decode "${file.name}". The file may be corrupted or unsupported by this browser.`));
+        } finally {
+          if (ctx) {
+            try { await ctx.close(); } catch (_) {}
+          }
+        }
 
         const rate = 44100;
         const ch = Math.min(decoded.numberOfChannels, 2);
@@ -930,7 +1041,7 @@ echo "Saved to $dest"`;
           else if (ev.data.type === 'ok') { done(); resolve(new Uint8Array(ev.data.buf)); }
           else if (ev.data.type === 'err') { done(); reject(new Error(ev.data.msg)); }
         };
-        w.onerror = () => { done(); reject(new Error('Worker error')); };
+        w.onerror = () => { done(); reject(new Error('Worker error while encoding.')); };
 
         const tr = [left.buffer];
         if (right) tr.push(right.buffer);
@@ -1016,8 +1127,15 @@ echo "Saved to $dest"`;
     async function checkArchive(blob, expected) {
       const u8 = new Uint8Array(await blob.arrayBuffer());
       const dv = new DataView(u8.buffer);
-      const endPos = u8.length - 22;
-      if (endPos < 0 || dv.getUint32(endPos, true) !== 0x06054b50) throw new Error('Bad archive footer');
+      const minEnd = Math.max(0, u8.length - 65557);
+      let endPos = -1;
+      for (let i = u8.length - 22; i >= minEnd; i--) {
+        if (dv.getUint32(i, true) === 0x06054b50) {
+          endPos = i;
+          break;
+        }
+      }
+      if (endPos < 0) throw new Error('Bad archive footer');
       const count = dv.getUint16(endPos + 10, true);
       if (count !== expected) throw new Error('Track count mismatch');
       let p = 0;
@@ -1048,7 +1166,7 @@ echo "Saved to $dest"`;
         const entries = [];
         for (let i = 0; i < items.length; i++) {
           if (stopped) throw new Error('Stopped');
-          const outName = `${String(i + 1).padStart(2, '0')}_${cleanSlug(items[i].file.name.replace(/\.[^/.]+$/, ''), 'track')}.mp3`;
+          const outName = getTrackOutputName(items[i].file, i);
           const base = (i / items.length) * 82;
           const span = 82 / items.length;
           let data;
