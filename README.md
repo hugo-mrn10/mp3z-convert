@@ -21,13 +21,13 @@ A simple, minimalist tool to convert and package audio files into Kobo-compatibl
 
 ## Usage
 
-### Option 1 — Browser
+### Option 1 - Browser
 1. Open https://hugo-mrn10.github.io/mp3z-convert/
 2. Drop your audio files (or click to select them) and drag to reorder if needed.
 3. Choose a file name (defaults to `audiobook.mp3z`) and quality (`128 kbps` recommended).
 4. Click **Convert to .mp3z** and copy the resulting file to your Kobo.
 
-### Option 2 — Command line (faster for large folders)
+### Option 2 - Command line (faster for large folders)
 1. Switch to **Command line (faster)** on the page.
 2. Enter the path to the folder containing your audio files.
 3. Copy the generated command, paste it into **PowerShell** (Windows) or **Terminal** (macOS/Linux), and press **Enter**.
